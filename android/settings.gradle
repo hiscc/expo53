@@ -1,0 +1,46 @@
+// 在 pluginManagement 之前设置环境变量
+// 尝试通过反射设置环境变量（用于某些插件）
+
+pluginManagement {
+    def nodePath = "/Users/cchis/.nvm/versions/node/v22.18.0/bin/node"
+    System.setProperty("NODE_BINARY", nodePath)
+
+
+    def reactNativeGradlePlugin = new File(
+    providers.exec {
+      workingDir(rootDir)
+      commandLine(nodePath, "--print", "require.resolve('@react-native/gradle-plugin/package.json', { paths: [require.resolve('react-native/package.json')] })")
+    }.standardOutput.asText.get().trim()
+  ).getParentFile().absolutePath
+  includeBuild(reactNativeGradlePlugin)
+
+  def expoPluginsPath = new File(
+    providers.exec {
+      workingDir(rootDir)
+      commandLine(nodePath, "--print", "require.resolve('expo-modules-autolinking/package.json', { paths: [require.resolve('expo/package.json')] })")
+    }.standardOutput.asText.get().trim(),
+    "../android/expo-gradle-plugin"
+  ).absolutePath
+  includeBuild(expoPluginsPath)
+}
+
+plugins {
+  id("com.facebook.react.settings")
+  id("expo-autolinking-settings")
+}
+
+extensions.configure(com.facebook.react.ReactSettingsExtension) { ex ->
+   if (System.getenv('EXPO_USE_COMMUNITY_AUTOLINKING') == '1') {
+     ex.autolinkLibrariesFromCommand()
+   } else {
+     ex.autolinkLibrariesFromCommand(expoAutolinking.rnConfigCommand)
+   }
+}
+expoAutolinking.useExpoModules()
+
+rootProject.name = 'duooomi'
+
+expoAutolinking.useExpoVersionCatalog()
+
+include ':app'
+includeBuild(expoAutolinking.reactNativeGradlePlugin)
